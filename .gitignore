@@ -6,3 +6,7 @@ coverage/
 .env*
 !.env.example
 .DS_Store
+.vercel/
+.eslintcache
+npm-debug.log*
+next-env.d.ts

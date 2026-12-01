@@ -1,122 +1,130 @@
-# Lista de Tarefas — Next.js 15 + Testes Unitários
+# Lista de Tarefas — Next.js 15 com CI/CD
 
-Atividade prática de **Next.js 15 (App Router)**, **TypeScript**, **Jest** e **React Testing Library**.
+Projeto educacional de lista de tarefas, desenvolvido com Next.js 15 (App Router), React 19, TypeScript, Jest e React Testing Library. A aplicação apresenta tarefas simuladas, permite adicionar novos itens e exibe a quantidade atual de tarefas. Os dados permanecem em memória e são reiniciados ao recarregar a página.
 
-O aplicativo apresenta três tarefas vindas de um arquivo local que simula uma API, permite adicionar tarefas por meio de um formulário controlado e mostra um contador calculado por um hook personalizado.
+**Site previsto:** <https://ilucasoliveira.github.io/next15-lista-tarefas-cicd/> (disponível somente após o primeiro deploy bem-sucedido; ajuste o endereço se usar outro nome de repositório).
 
-## Tecnologias
+**Pipeline:** GitHub Actions — lint, testes, build estático e publicação no GitHub Pages.
 
-- Next.js **15** com App Router e React 19
-- TypeScript
+## Tecnologias e requisitos
+
+- Node.js 22 (veja `.nvmrc`) e npm
+- Next.js 15, React 19 e TypeScript
+- ESLint com regras recomendadas do Next.js e TypeScript
 - Jest e React Testing Library
-- CSS responsivo (sem dependências adicionais de UI)
+- GitHub Actions e GitHub Pages
 
-## Requisitos
+## Preparação inicial desta entrega
 
-- Node.js **20.9+** (recomendado **22**)
-- npm instalado
-
-## Como executar
+O ESLint foi acrescentado ao `package.json`. Como o ambiente que preparou o ZIP não conseguiu acessar o registro npm, o `package-lock.json` original ainda precisa ser atualizado **uma única vez antes de enviar ao GitHub**. Na raiz do projeto:
 
 ```bash
 npm install
+npm ci
+npm run lint
+npm run test
+npm run build
+```
+
+Versione o `package-lock.json` atualizado junto com o projeto. Não exclua o lockfile nem troque `npm ci` por `npm install` no workflow para contornar falhas de sincronização.
+
+## Execução local após a preparação
+
+```bash
+npm ci
 npm run dev
 ```
 
-Acesse **http://localhost:3000**.
+Acesse <http://localhost:3000>.
 
-## Como executar os testes
-
-```bash
-npm test                 # suíte completa
-npm run test:watch       # acompanha mudanças
-npm run test:coverage    # gera relatório de cobertura em coverage/
-npm run typecheck        # verifica tipos do TypeScript
-npm run build            # compila para produção
-```
-
-## Estrutura principal
-
-```text
-app/
-  page.tsx                 # Server Component assíncrono: carrega tarefas
-  layout.tsx               # layout global
-  globals.css              # estilo responsivo
-components/
-  NovaTarefa.tsx           # Client Component + formulário controlado
-  PainelDeTarefas.tsx      # Client Component + estado/lista
-hooks/
-  useContadorDeTarefas.ts  # hook personalizado
-lib/
-  tarefas.ts               # dados locais simulando API (Promise.resolve)
-types/
-  tarefa.ts                # interface TypeScript
-__tests__/
-  NovaTarefa.test.tsx      # validação, botão, submissão
-  PainelDeTarefas.test.tsx # listagem, contador, inclusão e estado vazio
-  useContadorDeTarefas.test.ts # renderHook e rerender
-  page.test.tsx            # renderização após carregamento local
-  tarefas.test.ts          # carregamento e isolamento dos dados
-.github/workflows/
-  testes.yml               # CI de teste, tipos e build
-```
-
-> No **App Router**, usamos `app/` no lugar de `pages/`. Adicionar `pages/` apenas para cumprir uma lista de diretórios seria desnecessário e poderia confundir o roteamento.
-
-## O que cada teste verifica
-
-| Arquivo | Fluxos verificados |
+| Comando | Finalidade |
 | --- | --- |
-| `NovaTarefa.test.tsx` | Input controlado, botão, validação, submissão e limpeza |
-| `useContadorDeTarefas.test.ts` | Contagem da lista vazia e atualizações com `rerender` |
-| `PainelDeTarefas.test.tsx` | Lista inicial, contador, inclusão e mensagem de lista vazia |
-| `page.test.tsx` | Carregamento do Server Component e renderização das tarefas simuladas |
-| `tarefas.test.ts` | Promessa com dados locais e retorno de cópias independentes |
+| `npm run lint` | Valida código com ESLint, incluindo os testes |
+| `npm run test` | Executa testes unitários em Jest |
+| `npm run test:watch` | Executa testes durante alterações |
+| `npm run test:coverage` | Gera relatório de cobertura |
+| `npm run typecheck` | Gera tipos das rotas e verifica TypeScript |
+| `npm run build` | Gera site estático em `out/` |
 
-### Observação sobre Server Components assíncronos
+A exportação estática não requer servidor Next.js em produção. Para visualizar `out/` localmente, use um servidor de arquivos estáticos (por exemplo, `python -m http.server 3000 --directory out`, se Python estiver instalado). O comando `next start` não se aplica ao modo de exportação estática.
 
-O **Jest não oferece suporte completo à renderização de Server Components assíncronos**. Por isso, `page.test.tsx` chama `await Page()` e testa o **elemento React que a função retorna** (sem mock de API externa). Isso valida os dados exibidos, mas **não equivale a um teste de integração do runtime do Next.js**. Em uma aplicação de produção, complemente com E2E (por exemplo, Playwright ou Cypress) para exercitar o fluxo de servidor no navegador.
+## Pipeline CI/CD
 
-Referência: [Guia oficial de testes com Jest no Next.js](https://nextjs.org/docs/15/app/guides/testing/jest).
+O workflow está em `.github/workflows/main.yml`.
 
-## Limitação intencional
+| Evento | CI (lint, testes, build) | CD (publicação) |
+| --- | --- | --- |
+| Push em `main` | Sim | Somente se CI passar |
+| Pull request para `main` | Sim | Não |
+| Push em outras branches sem PR | Não | Não |
 
-Os dados ficam em memória e são reiniciados ao atualizar a página. Não há banco de dados nem API remota. Isso atende ao objetivo da atividade de isolar componentes e lógica de testes.
+O job `ci` baixa o código, configura Node.js 22 com cache npm, instala dependências via `npm ci`, executa lint e testes e compila a aplicação. Também verifica a existência da exportação e envia `out/` como artefato apenas em push na branch principal.
 
-## Como publicar no GitHub
+O job `deploy` depende de `ci` (`needs: ci`) e publica exatamente o artefato já validado no ambiente `github-pages`. Não publica pull requests ou builds que falharam. O caminho base é configurado com o nome do repositório para servir corretamente arquivos CSS e JavaScript em um site de projeto do GitHub Pages (`/<repositorio>/`). A configuração pressupõe um repositório de projeto comum, não um domínio personalizado ou o repositório especial `<usuario>.github.io`.
 
-1. Crie um repositório público **`next15-lista-tarefas-testes`** no GitHub (sem README inicial, pois este projeto já possui um).
-2. Na pasta do projeto, execute os comandos abaixo, substituindo `SEU_USUARIO`:
+## Segurança e secrets
+
+- O GitHub fornece `GITHUB_TOKEN` automaticamente a cada execução; não crie um secret manual com esse nome. O deploy utiliza `${{ secrets.GITHUB_TOKEN }}`.
+- O CI possui apenas `contents: read`; permissões de publicação (`pages: write`, `id-token: write`) são restritas ao job de deploy.
+- O checkout não persiste as credenciais no Git.
+- `.gitignore` exclui dependências, builds, cobertura e arquivos `.env*` (exceto um eventual `.env.example` sem valores reais).
+- `NEXT_PUBLIC_BASE_PATH` é configuração pública do build, não uma credencial. Nunca coloque secrets em variáveis `NEXT_PUBLIC_*`.
+- Não há API externa ou banco de dados nesta aplicação; não são necessários tokens de terceiros.
+- Verifique avisos de dependências com `npm audit` e `npm audit --omit=dev`. O Next.js foi mantido na versão original 15.5.29, assim como o override de PostCSS; a segurança atual da árvore não foi verificada neste ambiente.
+
+## Publicação no GitHub
+
+1. Crie um repositório público vazio chamado `next15-lista-tarefas-cicd` (sem README, licença ou .gitignore inicial).
+2. Em **Settings → Pages → Build and deployment → Source**, selecione **GitHub Actions**.
+3. Execute a preparação inicial descrita acima, confirme que lint, testes e build passaram e, em seguida, na raiz do projeto execute:
 
 ```bash
 git init
 git add .
-git commit -m "feat: tarefas com testes Jest e Testing Library"
+git commit -m "feat: configura CI/CD com GitHub Actions e Pages"
 git branch -M main
-git remote add origin https://github.com/SEU_USUARIO/next15-lista-tarefas-testes.git
+git remote add origin https://github.com/ilucasoliveira/next15-lista-tarefas-cicd.git
 git push -u origin main
 ```
 
-3. Entregue na plataforma o link do repositório criado.
+Se escolher outra conta ou repositório, ajuste os endereços deste README e do comando `git remote add origin` antes do commit.
 
-Se você usa a CLI do GitHub (`gh`), após `git init`, `git add .` e `git commit`, também pode criar e enviar o repositório com:
+4. Na aba **Actions**, abra o workflow **CI/CD - Next.js e GitHub Pages** e confira os dois jobs verdes. Se o primeiro push ocorreu antes de habilitar Pages, habilite-o e use **Re-run all jobs** na execução ou faça um novo push.
+5. Abra o endereço informado pelo job de deploy e confirme que a aplicação abre corretamente, adiciona uma tarefa e atualiza o contador.
+6. Confirme o link no início deste README e capture a tela do histórico real da aba Actions para a entrega. Se o endereço for diferente, atualize o README e faça novo commit/push.
 
-```bash
-gh auth login
-gh repo create next15-lista-tarefas-testes --public --source=. --remote=origin --push
+## Estrutura
+
+```text
+.github/workflows/main.yml  # CI e CD
+__tests__/                 # cinco arquivos de testes
+app/                       # páginas, layout e CSS
+components/                # formulário e painel de tarefas
+hooks/                     # contador de tarefas
+lib/                       # dados simulados
+types/                     # tipos TypeScript
+public/                    # arquivos públicos
+eslint.config.mjs           # ESLint
+next.config.ts              # configuração da exportação
+package.json               # scripts e dependências
+package-lock.json          # lockfile (atualizar antes do primeiro push)
+.gitignore                 # exclusões de versionamento
 ```
 
-## Segurança das dependências (novembro de 2026)
+## Testes existentes
 
-- A versão de Next.js é fixada em `15.5.29`, ainda na linha 15 exigida pela atividade.
-- A entrada `overrides.postcss` fixa `8.5.33`, acima da versão vulnerável (`<= 8.5.22`) apontada pelo `npm audit`, sem migrar para Next.js 16. O override é de dependência transitiva e **precisa ser verificado após a instalação**.
-- Existe um alerta recente de ReDoS em `picomatch` (GHSA-fc5q-39xc-vjpf), utilizado na árvore de dependências dos testes Jest. A base oficial de avisos do GitHub ainda não anuncia uma versão corrigida em 18/11/2026. Por isso, alguns alertas podem persistir após atualizar o PostCSS; não indicam necessariamente dezenas de falhas independentes.
-- Execute `npm install`, `npm ls postcss next`, `npm audit`, `npm audit --omit=dev`, `npm test`, `npm run typecheck` e `npm run build` para verificar no seu ambiente.
-- **Não execute `npm audit fix --force`**: isso pode migrar Next.js para a versão 16, contrariando os requisitos do exercício. Não suprima alertas sem avaliação de risco.
-- No aplicativo educacional, nenhum usuário fornece padrões de busca glob/extglob à ferramenta Jest; isso reduz a exposição prática do alerta específico do picomatch. Não equivale a uma correção da dependência.
+| Arquivo | Cobertura funcional |
+| --- | --- |
+| `NovaTarefa.test.tsx` | Formulário controlado, validação e submissão |
+| `PainelDeTarefas.test.tsx` | Lista, contador, inclusão e estado vazio |
+| `page.test.tsx` | Elemento React retornado pela página assíncrona |
+| `tarefas.test.ts` | Dados simulados e cópias independentes |
+| `useContadorDeTarefas.test.ts` | Contagem e atualização do hook |
 
-Referências: [PostCSS GHSA-fxqj-rqcc-2cmp](https://github.com/advisories/GHSA-fxqj-rqcc-2cmp) e [picomatch GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf).
+O teste da página aguarda `Page()` e testa o elemento retornado; não é um teste de integração do runtime de Server Components. Para produção, testes E2E complementariam essa cobertura.
 
-## Licença
+## Referências
 
-Projeto educacional para estudo de testes unitários em Next.js.
+- [Next.js 15 — Static Exports](https://nextjs.org/docs/15/app/guides/static-exports)
+- [Next.js 15 — ESLint](https://nextjs.org/docs/15/app/api-reference/config/eslint)
+- [GitHub — Workflows personalizados do GitHub Pages](https://docs.github.com/pt/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
